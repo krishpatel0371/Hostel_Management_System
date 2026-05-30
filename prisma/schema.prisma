@@ -1,0 +1,152 @@
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id             String          @id @default(uuid())
+  name           String
+  email          String          @unique
+  password       String
+  role           String          // "ADMIN" | "STUDENT"
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  studentProfile StudentProfile?
+}
+
+model StudentProfile {
+  id               String       @id @default(uuid())
+  userId           String       @unique
+  user             User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rollNumber       String       @unique
+  phone            String
+  gender           String
+  emergencyContact String
+  roomId           String?
+  room             Room?        @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  status           String       @default("ACTIVE") // "ACTIVE", "INACTIVE"
+  payments         FeePayment[]
+  complaints       Complaint[]
+  visitors          VisitorLog[]
+  attendanceRecords AttendanceRecord[]
+  notifications     Notification[]
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+}
+
+model Room {
+  id            String           @id @default(uuid())
+  roomNumber    String           @unique
+  hostelName    String           // e.g., "Boys Hostel A", "Girls Hostel B"
+  type          String           // "SINGLE", "DOUBLE", "TRIPLE", "QUAD"
+  acType        String           // "AC", "NON_AC"
+  capacity      Int
+  rentAmount    Float
+  students      StudentProfile[]
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+}
+
+model FeePayment {
+  id               String         @id @default(uuid())
+  studentProfileId String
+  student          StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+  amount           Float
+  dueDate          DateTime
+  paidDate         DateTime?
+  paymentStatus    String         @default("PENDING") // "PAID", "PENDING", "OVERDUE"
+  paymentMethod    String?        // "CASH", "CARD", "ONLINE", "UPI"
+  transactionId    String?        @unique
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+}
+
+model Complaint {
+  id               String         @id @default(uuid())
+  studentProfileId String
+  student          StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+  title            String
+  description      String
+  category         String         // "MAINTENANCE", "FOOD", "WIFI", "CLEANING", "OTHER"
+  severity         String         // "LOW", "MEDIUM", "HIGH"
+  status           String         @default("PENDING") // "PENDING", "IN_PROGRESS", "RESOLVED"
+  remarks          String?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+}
+
+model Notice {
+  id          String   @id @default(uuid())
+  title       String
+  content     String
+  priority    String   @default("INFO")  // "INFO", "WARNING", "URGENT"
+  postedBy    String
+  expiresAt   DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model VisitorLog {
+  id               String         @id @default(uuid())
+  visitorName      String
+  visitorPhone     String
+  purpose          String
+  studentProfileId String
+  student          StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+  checkInTime      DateTime       @default(now())
+  checkOutTime     DateTime?
+  status           String         @default("CHECKED_IN") // "CHECKED_IN", "CHECKED_OUT"
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+}
+
+model MealPlan {
+  id        String   @id @default(uuid())
+  weekLabel String   // e.g. "2026-W22"
+  day       String   // "Monday" ... "Sunday"
+  mealType  String   // "BREAKFAST", "LUNCH", "DINNER"
+  menuItems String   // comma-separated or JSON string
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([weekLabel, day, mealType])
+}
+
+model ActivityLog {
+  id         String   @id @default(uuid())
+  action     String
+  entityType String   // "STUDENT", "ROOM", "FEE", "COMPLAINT", "NOTICE", "VISITOR"
+  entityId   String?
+  actorName  String
+  metadata   String?  // JSON string for extra info
+  createdAt  DateTime @default(now())
+}
+
+model AttendanceRecord {
+  id               String         @id @default(uuid())
+  studentProfileId String
+  student          StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+  recordDate       String         // YYYY-MM-DD
+  status           String         // "PRESENT", "ABSENT", "LATE"
+  hostelBlock      String
+  recordedBy       String
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@unique([studentProfileId, recordDate])
+}
+
+model Notification {
+  id               String          @id @default(uuid())
+  studentProfileId String
+  student          StudentProfile  @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+  title            String
+  message          String
+  type             String          @default("SYSTEM") // "FEE", "COMPLAINT", "NOTICE", "SYSTEM"
+  isRead           Boolean         @default(false)
+  createdAt        DateTime        @default(now())
+}
